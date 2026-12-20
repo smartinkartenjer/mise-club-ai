@@ -28,24 +28,26 @@ www.{$SITE_DOMAIN} {
 	redir https://{$SITE_DOMAIN}{uri} permanent
 }
 
-# Mise Club v2 (with AI). The chat can take ~20 s to answer, well within Caddy's defaults.
+# Mise Club: one address for both versions. The header's "Old version / New version" switch sets the
+# mise_version cookie; v1 gets every request (pages and /api/*) when it says v1, v2 otherwise.
 mise.{$SITE_DOMAIN} {
 	import common
-	handle /api/* {
-		reverse_proxy v2-api:8000
+	header Vary Cookie
+	@v1 header_regexp mise_version Cookie (^|;\s*)mise_version=v1(;|$)
+	handle @v1 {
+		handle /api/* {
+			reverse_proxy v1-api:8000
+		}
+		handle {
+			reverse_proxy v1-web:3000
+		}
 	}
 	handle {
-		reverse_proxy v2-web:3000
-	}
-}
-
-# Mise Club v1 (before AI).
-mise-v1.{$SITE_DOMAIN} {
-	import common
-	handle /api/* {
-		reverse_proxy v1-api:8000
-	}
-	handle {
-		reverse_proxy v1-web:3000
+		handle /api/* {
+			reverse_proxy v2-api:8000
+		}
+		handle {
+			reverse_proxy v2-web:3000
+		}
 	}
 }

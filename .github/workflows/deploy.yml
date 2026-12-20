@@ -28,7 +28,7 @@ jobs:
         include:
           - { name: v1-api, file: deploy/api.Dockerfile, context: v1/api, args: "PKG=mise_v1" }
           - { name: v2-api, file: deploy/api.Dockerfile, context: v2/api, args: "PKG=mise_v2" }
-          - { name: v1-web, file: deploy/web.Dockerfile, context: v1/web, args: "API_URL=http://v1-api:8000" }
+          - { name: v1-web, file: deploy/web.Dockerfile, context: v1/web, args: "API_URL=http://v1-api:8000\nADD_VERSION_SWITCH=v1" }
           - { name: v2-web, file: deploy/web.Dockerfile, context: v2/web, args: "API_URL=http://v2-api:8000" }
     steps:
       - uses: actions/checkout@v4
@@ -41,6 +41,9 @@ jobs:
           context: ${{ matrix.context }}
           file: ${{ matrix.file }}
           build-args: ${{ matrix.args }}
+          build-contexts: |
+            switch=v2/web/src/components
+            tools=deploy
           platforms: linux/amd64
           push: true
           tags: |

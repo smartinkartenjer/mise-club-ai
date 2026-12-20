@@ -43,6 +43,10 @@ make review    # agent code review of new commits (about $0.10)
 
 The demo clock is the same as v1's: Monday 4 January 2027, 10am, cut-off day for Wednesday's dinners.
 
+## Old version / New version
+
+The header has a switch between v1 and v2. Locally it jumps between :3000 and :3001 (run v1 and v2 side by side); on the server both live at one address, mise.martinrajs.com, and the switch sets a cookie the proxy routes on. A visitor logged in as Sam stays logged in. See `../deploy/README.md`.
+
 ## How the AI is put together
 
 **Chat helper** (`api/mise_v2/chat.py`): a LangChain agent on Haiku with ten tools.

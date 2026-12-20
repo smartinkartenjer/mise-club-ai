@@ -28,7 +28,7 @@ cd v2
 make install && make db && make seed && make dev   # http://localhost:3001
 ```
 
-v1 and v2 run side by side (ports 3000 and 3001). See [`v2/README.md`](v2/README.md) for the AI design, eval scores and staff logins.
+v1 and v2 run side by side (ports 3000 and 3001); the header's Old version / New version switch jumps between them. Deployed, both live at one address, https://mise.martinrajs.com ([`deploy/`](deploy/)). See [`v2/README.md`](v2/README.md) for the AI design, eval scores and staff logins.
 
 ## For AI coding agents
 

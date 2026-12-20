@@ -6,6 +6,8 @@ import { usePathname } from "next/navigation";
 import { useSession } from "@/lib/api";
 import { btn } from "@/lib/ui";
 
+import { VersionSwitch } from "./version-switch";
+
 function NavLink({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
   return (
     <Link
@@ -73,6 +75,7 @@ export function Header() {
           )}
         </nav>
         <div className="ml-auto flex items-center gap-5">
+          <VersionSwitch current="v2" loggedIn={!!member} sessionKnown={data !== undefined} />
           {member ? (
             <Link
               href="/account"
