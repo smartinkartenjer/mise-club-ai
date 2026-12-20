@@ -1,0 +1,83 @@
+# Production: both versions, both databases and Caddy (HTTPS) on one small server.
+# Lives at /opt/mise on the server next to a .env file that only exists there (see server-setup.sh).
+# Images are built by GitHub Actions (.github/workflows/deploy.yml); TAG picks the commit.
+name: mise
+
+x-api: &api
+  restart: unless-stopped
+  networks: [internal]
+x-web: &web
+  restart: unless-stopped
+  networks: [internal]
+  mem_limit: 384m
+
+services:
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./site:/srv/site:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [internal]
+    mem_limit: 128m
+
+  v1-db:
+    image: postgres:17
+    restart: unless-stopped
+    environment: { POSTGRES_USER: mise, POSTGRES_PASSWORD: "${V1_DB_PASSWORD}", POSTGRES_DB: mise_v1 }
+    volumes: [v1-pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "mise", "-d", "mise_v1"], interval: 5s, retries: 20 }
+    networks: [internal]
+    mem_limit: 320m
+
+  v2-db:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment: { POSTGRES_USER: mise, POSTGRES_PASSWORD: "${V2_DB_PASSWORD}", POSTGRES_DB: mise_v2 }
+    volumes: [v2-pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "mise", "-d", "mise_v2"], interval: 5s, retries: 20 }
+    networks: [internal]
+    mem_limit: 384m
+
+  v1-api:
+    <<: *api
+    image: ${IMAGE_PREFIX}/v1-api:${TAG:-latest}
+    environment:
+      MISE_DATABASE_URL: postgresql+psycopg://mise:${V1_DB_PASSWORD}@v1-db:5432/mise_v1
+      MISE_SECRET_KEY: ${V1_SECRET_KEY}
+    depends_on: { v1-db: { condition: service_healthy } }
+    mem_limit: 320m
+
+  v2-api:
+    <<: *api
+    image: ${IMAGE_PREFIX}/v2-api:${TAG:-latest}
+    environment:
+      MISE_DATABASE_URL: postgresql+psycopg://mise:${V2_DB_PASSWORD}@v2-db:5432/mise_v2
+      MISE_SECRET_KEY: ${V2_SECRET_KEY}
+      MISE_SECURE_COOKIES: "1"
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      MISE_DAILY_AI_BUDGET_USD: ${MISE_DAILY_AI_BUDGET_USD:-2}
+    depends_on: { v2-db: { condition: service_healthy } }
+    mem_limit: 768m
+
+  v1-web:
+    <<: *web
+    image: ${IMAGE_PREFIX}/v1-web:${TAG:-latest}
+
+  v2-web:
+    <<: *web
+    image: ${IMAGE_PREFIX}/v2-web:${TAG:-latest}
+
+networks:
+  internal:
+
+volumes:
+  caddy-data:
+  caddy-config:
+  v1-pgdata:
+  v2-pgdata:

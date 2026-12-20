@@ -1,0 +1,51 @@
+# HTTPS certificates are automatic (Let's Encrypt). SITE_DOMAIN comes from /opt/mise/.env, e.g. martinrajs.com.
+{
+	servers {
+		timeouts {
+			read_body 30s
+		}
+	}
+}
+
+(common) {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+}
+
+# CV and portfolio: a static site.
+{$SITE_DOMAIN} {
+	import common
+	root * /srv/site
+	file_server
+}
+
+www.{$SITE_DOMAIN} {
+	redir https://{$SITE_DOMAIN}{uri} permanent
+}
+
+# Mise Club v2 (with AI). The chat can take ~20 s to answer, well within Caddy's defaults.
+mise.{$SITE_DOMAIN} {
+	import common
+	handle /api/* {
+		reverse_proxy v2-api:8000
+	}
+	handle {
+		reverse_proxy v2-web:3000
+	}
+}
+
+# Mise Club v1 (before AI).
+mise-v1.{$SITE_DOMAIN} {
+	import common
+	handle /api/* {
+		reverse_proxy v1-api:8000
+	}
+	handle {
+		reverse_proxy v1-web:3000
+	}
+}
