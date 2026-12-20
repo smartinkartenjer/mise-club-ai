@@ -1,11 +1,6 @@
----
-paths:
-  - "v2/api/mise_v2/**"
-  - "v2/api/evals/**"
-  - "v2/ops/**"
----
-
 # AI code in v2
+
+Applies to `v2/api/mise_v2/`, `v2/api/evals/` and `v2/ops/`.
 
 - Get every model from `ai.model(kind, purpose=...)` and pass its logger as a callback. That one door gives the cost log (`ai_calls`), the daily spending cap and the test stand-in. Kinds: `chat` and `light` run Haiku, `main` runs Sonnet (the kitchen agent).
 - Every AI feature has a plain fallback that keeps the product working when Claude is unavailable: numbers-only kitchen brief, template win-back email, an offer to reach a person in chat. Catch broadly around the call and keep going.

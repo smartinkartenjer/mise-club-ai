@@ -1,9 +1,6 @@
----
-paths:
-  - "v2/web/**"
----
-
 # The v2 site (Next.js 16)
+
+Applies to `v2/web/`.
 
 - Pages are client components that load data with SWR through `useApi` / `useStaffApi` in `src/lib/api.ts`; `/api/*` is rewritten to FastAPI, so the session cookie is same-origin.
 - Cache Components is on: a page that reads the URL (`useSearchParams`) must sit inside `<Suspense>`, or the build fails.

@@ -16,4 +16,6 @@ A made-up Sydney dinner subscription, built twice: `v1/` is the plain site (the 
 - The repo sits on an external disk: keep `UV_LINK_MODE=copy` (the Makefiles set it).
 - After changing `v2/api/mise_v2/models.py`, add a migration: `cd v2/api && uv run alembic revision --autogenerate -m "..."`. A test fails while models and migrations differ.
 - Done means `make test` passes in `v2/` (API tests, type check, lint), and `make evals` still passes when AI or picking code changed.
+- Before changing v2's AI code (`v2/api/mise_v2/`, `v2/api/evals/`, `v2/ops/`), read `docs/engineering/ai.md`.
+- Before changing the v2 site (`v2/web/`), read `docs/engineering/web.md`.
 - Secrets live in `v2/api/.env` (git-ignored). Read keys from the environment; never print, log or commit them.

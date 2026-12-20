@@ -32,4 +32,4 @@ v1 and v2 run side by side (ports 3000 and 3001). See [`v2/README.md`](v2/README
 
 ## For AI coding agents
 
-[`CLAUDE.md`](CLAUDE.md) and [`.claude/rules/`](.claude/rules/) hold the project rules. CI ([`.github/workflows/`](.github/workflows/)) keeps v1 frozen and runs both versions' tests and v2's evals.
+[`AGENTS.md`](AGENTS.md) and [`docs/engineering/`](docs/engineering/) hold the project rules. CI ([`.github/workflows/`](.github/workflows/)) keeps v1 frozen and runs both versions' tests and v2's evals.

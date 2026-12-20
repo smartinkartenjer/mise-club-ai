@@ -35,7 +35,7 @@ MAX_STEPS = 24  # agent steps (each tool call and reply counts)
 SKIP = (":!*.lock", ":!*package-lock.json", ":!*.png", ":!*.jpg", ":!*.webp", ":!*.svg", ":!v2/ops/code-review-log.md")
 
 PROMPT = """You review code changes for Mise Club, a dinner subscription web app (FastAPI and SQLAlchemy
-API, Next.js site, Postgres with pgvector, LangChain agents on Claude). Read CLAUDE.md first for the rules.
+API, Next.js site, Postgres with pgvector, LangChain agents on Claude). Read AGENTS.md and docs/engineering/ai.md first for the rules.
 
 Look for real problems a careful senior engineer would raise, most important first:
 - bugs: wrong logic, unhandled cases, race conditions, broken API contracts between api/ and web/

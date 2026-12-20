@@ -83,7 +83,7 @@ On the chat scenarios Sonnet scored 19 of 20 in one run at about $0.45 a run, wh
 - **Tests:** a scripted stand-in model (`tests/fakes.py`) drives the real agent and tools with no API calls. API tests roll back after each test instead of reseeding.
 - **CI** (`../.github/workflows/ci.yml`): checks that v1 is unchanged since tag `v1-before-ai`, then runs v1's tests, and v2's tests, evals and build.
 - **Nightly review** (`ops/nightly_review.py`, `../.github/workflows/nightly-review.yml`): a Sonnet agent reads the day's diff, can open files and search the code, and adds its findings to `ops/code-review-log.md`. It never edits code. The first entry is a baseline review of the AI code; six of its seven findings were fixed the same day.
-- **Claude Code setup:** `../CLAUDE.md` and `../.claude/rules/` hold the project rules for AI coding agents.
+- **Rules for AI coding agents:** `../AGENTS.md`, plus `../docs/engineering/` for the AI code and the site.
 
 ## Where things are
 

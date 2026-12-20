@@ -6,7 +6,7 @@ Newest first. Written by `v2/ops/nightly_review.py`; read by people, who decide 
 
 Baseline review of `v2/api/mise_v2/ai.py`, `v2/api/mise_v2/chat.py`, `v2/api/mise_v2/api_v2.py`, `v2/api/mise_v2/kitchen.py`, `v2/api/mise_v2/risk.py`. Model claude-sonnet-5-5, 32,976 tokens in, 3,001 out, $0.096.
 
-The AI layer, chat helper, kitchen agent and risk code are mostly well structured. Model calls go through ai.model(), and changes are applied through rules.py after a Confirm. I found a few real gaps, listed in the findings: one way to change the member's plan without Confirm, concurrent Confirm, kitchen re-drafting, and uncaught errors. This is from reading the code only; I did not open CLAUDE.md or rules.py, and I did not check tests.
+The AI layer, chat helper, kitchen agent and risk code are mostly well structured. Model calls go through ai.model(), and changes are applied through rules.py after a Confirm. I found a few real gaps, listed in the findings: one way to change the member's plan without Confirm, concurrent Confirm, kitchen re-drafting, and uncaught errors. This is from reading the code only; I did not open the project rules or rules.py, and I did not check tests.
 
 **Findings:** 1 high, 4 medium, 2 low.
 
