@@ -23,5 +23,25 @@ services:
       timeout: 3s
       retries: 30
 
+  # v2 (the "after") adds AI, so its database has pgvector for searching past chats.
+  # The test database (mise_v2_test) is created by `make db` in v2/.
+  db-v2:
+    image: pgvector/pgvector:pg17
+    container_name: mise-v2-db
+    environment:
+      POSTGRES_USER: mise
+      POSTGRES_PASSWORD: mise
+      POSTGRES_DB: mise_v2
+    ports:
+      - "5441:5432"
+    volumes:
+      - mise-v2-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mise -d mise_v2"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
 volumes:
   mise-v1-pgdata:
+  mise-v2-pgdata:

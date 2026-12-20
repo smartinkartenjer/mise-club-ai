@@ -1,0 +1,33 @@
+[project]
+name = "mise-v2"
+version = "2.0.0"
+description = "Mise Club v2 API: the dinner subscription with AI."
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "sqlalchemy>=2.0.36",
+    "psycopg[binary]>=3.2",
+    "python-multipart>=0.0.12",
+    "itsdangerous>=2.2",
+    # v2: AI
+    "langchain>=1.7",
+    "langchain-anthropic>=1.9",
+    "pgvector>=0.5",
+    "fastembed>=0.10",
+    "alembic>=1.20",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.3", "httpx>=0.27"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["mise_v2"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

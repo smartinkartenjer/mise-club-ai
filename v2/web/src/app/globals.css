@@ -1,0 +1,53 @@
+@import "tailwindcss";
+
+/* Mise Club v1 tokens, from design/v1/00-style-guide.png */
+@theme {
+  --color-paper: #faf9f5;
+  --color-surface: #ffffff;
+  --color-ink: #161616;
+  --color-green: #1f4d3a;
+  --color-green-dark: #163a2b;
+  --color-leaf: #dce8df;
+  --color-tomato: #e5452f;
+  --color-tomato-soft: #fce6e2;
+  --color-tomato-dark: #9b2a1a;
+  --color-stone: #6f6c65;
+  --color-line: #dedbd2;
+  --color-line-strong: #8a877f;
+  --font-serif: var(--font-fraunces), Georgia, serif;
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+}
+
+@layer base {
+  body {
+    @apply bg-paper font-sans text-ink antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-serif font-semibold tracking-tight;
+    line-height: 1.12;
+  }
+  a {
+    @apply text-green;
+  }
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    @apply w-full rounded-md border border-line-strong bg-paper px-3 py-2.5 text-ink;
+  }
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--color-green);
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-green;
+  }
+  dialog::backdrop {
+    background: rgb(22 22 22 / 0.45);
+  }
+}
+
+@utility eyebrow {
+  @apply text-xs font-semibold tracking-[0.14em] uppercase;
+}

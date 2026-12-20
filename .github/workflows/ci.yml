@@ -1,0 +1,75 @@
+# Runs on every push and pull request.
+#   v1-frozen  fails if anything under v1/ differs from the tag v1-before-ai (v1 is the "before" and must not change)
+#   v1         v1's API tests, type check and lint
+#   v2         v2's API tests, the free evals (a v2 score below its bar fails the build), type check, lint, build
+# No job calls Claude: the tests use a scripted stand-in, and the Claude evals run by hand (make evals-ai).
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  v1-frozen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: v1/ matches tag v1-before-ai
+        run: |
+          if ! git diff --quiet v1-before-ai -- v1/; then
+            echo "::error::v1/ has changed since tag v1-before-ai. v1 is frozen; make the change in v2/."
+            git diff --stat v1-before-ai -- v1/
+            exit 1
+          fi
+
+  v1:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:17
+        env: { POSTGRES_USER: mise, POSTGRES_PASSWORD: mise, POSTGRES_DB: mise_v1_test }
+        ports: ["5440:5432"]
+        options: --health-cmd "pg_isready -U mise" --health-interval 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: v1/web/package-lock.json }
+      - run: uv sync && uv run pytest -q
+        working-directory: v1/api
+      - run: npm ci && npx tsc --noEmit && npx eslint src
+        working-directory: v1/web
+
+  v2:
+    runs-on: ubuntu-latest
+    env:
+      MISE_TEST_DATABASE_URL: postgresql+psycopg://mise:mise@localhost:5441/mise_v2_test
+      MISE_DATABASE_URL: postgresql+psycopg://mise:mise@localhost:5441/mise_v2_test
+      MISE_NO_AI: "1"
+      FASTEMBED_CACHE_PATH: /home/runner/.cache/fastembed
+    services:
+      db:
+        image: pgvector/pgvector:pg17
+        env: { POSTGRES_USER: mise, POSTGRES_PASSWORD: mise, POSTGRES_DB: mise_v2_test }
+        ports: ["5441:5432"]
+        options: --health-cmd "pg_isready -U mise" --health-interval 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: v2/web/package-lock.json }
+      - uses: actions/cache@v4
+        with:
+          path: /home/runner/.cache/fastembed
+          key: fastembed-bge-small-en-v1.5
+      - name: API tests
+        run: uv sync && uv run pytest -q
+        working-directory: v2/api
+      - name: Evals (free suites, on the test data the tests just seeded)
+        run: uv run python -m mise_v2.evals
+        working-directory: v2/api
+      - name: Site type check, lint and build
+        run: npm ci && npx tsc --noEmit && npx eslint src && npx next build
+        working-directory: v2/web

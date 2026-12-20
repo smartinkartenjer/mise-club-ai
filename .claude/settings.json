@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(make test)",
+      "Bash(make evals)",
+      "Bash(uv run pytest:*)",
+      "Bash(npx tsc --noEmit)",
+      "Bash(npx eslint:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)"
+    ],
+    "deny": [
+      "Read(./v2/api/.env)",
+      "Read(./v1/api/.env)"
+    ]
+  }
+}

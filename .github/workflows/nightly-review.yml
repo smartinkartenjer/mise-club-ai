@@ -1,0 +1,43 @@
+# Nightly agent code review of v2/. Reads the changes since the last reviewed commit, adds an entry
+# to v2/ops/code-review-log.md and commits it. It never changes code: people read the log and decide.
+# Needs the repository secret ANTHROPIC_API_KEY; without it the job skips. About $0.10 a night on Sonnet.
+name: Nightly code review
+
+on:
+  schedule:
+    - cron: "37 15 * * *"   # 2:37am Sydney (summer time)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: nightly-review
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - name: Skip without an API key
+        if: env.ANTHROPIC_API_KEY == ''
+        run: echo "::notice::ANTHROPIC_API_KEY isn't set; skipping the review."
+      - uses: actions/checkout@v4
+        if: env.ANTHROPIC_API_KEY != ''
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+        if: env.ANTHROPIC_API_KEY != ''
+      - name: Review
+        if: env.ANTHROPIC_API_KEY != ''
+        working-directory: v2/api
+        run: uv sync --no-dev && uv run python ../ops/nightly_review.py
+      - name: Commit the log
+        if: env.ANTHROPIC_API_KEY != ''
+        run: |
+          git diff --quiet -- v2/ops/code-review-log.md && exit 0
+          git config user.name "Mise review bot"
+          git config user.email "review-bot@users.noreply.github.com"
+          git add v2/ops/code-review-log.md
+          git commit -m "Nightly code review log"
+          git push

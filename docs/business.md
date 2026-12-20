@@ -342,15 +342,21 @@ Behind the scenes:
 
 ### v2, the "after" (adds)
 
-For members:
-- Chat helper: taste quiz, pre-picked dinners with a reason for each, changes made in chat, ratings, and hand-off to a person
-- Taste profile, plus a page where members see and edit what's saved
+**For members** (an "Ask Mise" button on every page once logged in):
+- **Chat helper:** a short taste quiz on first use; dinners picked for their open nights, each with a one-line reason from their own ratings and tastes; changes asked for in plain words (choose, swap, skip, add, format, pause, allergies). Every change appears as a card and happens only when the member taps Confirm, and it goes through the same rules as v1, so an allergen can never be chosen.
+- **Ratings:** the day after delivery, the chat asks for 1–5 stars.
+- **Hand-off:** a member can ask for a person at any time. If the AI is unavailable, the chat offers a person instead.
+- **Cancelling:** saying "cancel" passes the request straight to a person and shows a one-tap offer to pause for 2 weeks. The helper never argues.
+- **My tastes page:** everything the helper has saved (likes, dislikes, spice, cooking time, household, notes, past-chat summaries). Members can edit it, delete the profile, or delete their chat history.
 
-For staff (screens for Tom, Ben, Priya, Ana and Nadia):
-- Kitchen agent running the daily cycle, with the chef approving before anything is sent
-- Cancel-risk scores, with a weekly at-risk list and win-back drafts
-- Hand-off inbox
-- CEO page
+**For staff** (logins `nadia`, `tom`, `ben`, `priya`, `jordan`, `ana` `@staff.example.com`, password `mise-demo`):
+- **Kitchen (Tom, Ben):** each night's prep list, allergy orders and supplier orders, worked out in code and checked against stock, with flags such as low stock or a missed supplier minimum. Claude adds a short brief. Nothing is sent until the head chef approves.
+- **Inbox (Priya, Jordan):** hand-offs from the chat, with the conversation, to reply to.
+- **At risk (Ana):** a weekly cancel-risk score of 0–100 for every live member, from fixed rules: skipped 30%+ of nights (25 points), average rating under 3 (20), activity halved (15), a complaint (20), a cancel-page visit (20). 70+ is high, 40–69 is watch. Each high member gets a win-back email draft for Ana to edit and send.
+- **CEO page (Nadia):** chats handled, hand-offs, hours of care time saved, eval scores, AI cost per chat and per day, and risk counts.
+- **Evals:** scores for every AI feature, and the nightly code review log.
+
+**Which model does what:** Claude Haiku 5.5 runs the chat, summaries, complaint tags and win-back drafts. Claude Sonnet 5.5 writes the kitchen brief and the nightly code review. In the chat test set Haiku scored as well as Sonnet (Haiku 98% across five runs; Sonnet 19 of 20 in one run) at about one eighteenth of the cost. AI spending stops for the day at $5.
 
 ---
 
