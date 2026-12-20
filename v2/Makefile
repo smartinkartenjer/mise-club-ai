@@ -40,7 +40,7 @@ test:    ## API tests (against mise_v2_test, never calls Claude), then type-chec
 evals:   ## the free evals (allergens, picks, kitchen sums, risk backtest); scores show on the staff Evals page
 	cd api && uv run python -m mise_v2.evals
 
-evals-ai: ## also the Claude evals (complaint tags, 21 chat scenarios); about $0.03 on Haiku
+evals-ai: ## also the Claude evals (complaint tags, 22 chat scenarios); about $0.03 on Haiku
 	cd api && uv run python -m mise_v2.evals --ai
 
 review:  ## agent code review of v2 changes since the last review; adds to ops/code-review-log.md (Sonnet, about $0.10)

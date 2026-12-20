@@ -73,7 +73,7 @@ The demo clock is the same as v1's: Monday 4 January 2027, 10am, cut-off day for
 | kitchen_totals | Supplier order lines match a hand calculation | n/a | 86/86 |
 | risk_backtest | Cancellers flagged 2+ weeks before they cancelled (3% false alarms) | 0% | 60% |
 | complaint_tags | Haiku tags complaints in chat summaries | n/a | 24/24 |
-| chat_scenarios | 21 scripted chats: right tools, right proposal, no allergens, hand-offs | n/a | 98% over 5 runs, $0.026 a run |
+| chat_scenarios | 22 scripted chats: right tools, right proposal, no allergens, hand-offs, wrapping up | n/a | 98% over 5 runs of the first 21; 22 of 22 on the latest run; about $0.03 a run |
 
 On the chat scenarios Sonnet scored 19 of 20 in one run at about $0.45 a run, which is why the chat runs on Haiku.
 

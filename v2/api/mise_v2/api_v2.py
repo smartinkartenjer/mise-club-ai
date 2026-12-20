@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 import logging
 from datetime import date, datetime, timedelta
@@ -47,6 +48,9 @@ def _msg(m: ChatMessage) -> dict:
 
 def _current_chat(ctx: Ctx) -> Chat:
     member = ctx.require_member()
+    # Lock the member's row: the site can ask twice at once (e.g. right after logging in), and two
+    # requests must not both start a chat, or messages and "End chat" land in different chats.
+    ctx.db.scalar(select(Member).where(Member.id == member.id).with_for_update())
     chat = chatmod.open_chat(ctx.db, member)
     if chat is None:
         chat = chatmod.start_chat(ctx.db, member, ctx.now)
@@ -60,11 +64,16 @@ def _chat_payload(ctx: Ctx, chat: Chat) -> dict:
     out = []
     for m in msgs:
         d = _msg(m)
-        for card in (m.data or {}).get("cards", []):  # keep proposal cards' status current
+        d["data"] = data = copy.deepcopy(m.data)  # adjusted below; the stored copy stays as it was
+        for card in (data or {}).get("cards", []):  # keep proposal cards' status current
             if card.get("type") == "proposal":
                 card["status"] = pending.get(card["action_id"], card.get("status"))
+        sc = (data or {}).get("showcase")
+        if sc and sc.get("action_id") and pending.get(sc["action_id"]) == "confirmed":
+            sc["mode"], sc["title"] = "confirmed", "Locked in"
         out.append(d)
-    return {"chat_id": chat.id, "messages": out, "ai_enabled": ai_enabled(), "handed_off": chat.handed_off}
+    return {"chat_id": chat.id, "messages": out, "ai_enabled": ai_enabled(), "handed_off": chat.handed_off,
+            "ended": chat.ended_at is not None, "summary": chat.summary}
 
 
 # ================================================================ member: chat
@@ -135,6 +144,42 @@ def chat_new(ctx: CtxDep):
     return _chat_payload(ctx, new)
 
 
+@router.post("/api/chat/end")
+def chat_end(ctx: CtxDep):
+    """The member closes the chat: save its summary and search index, and say goodbye. The next
+    GET /api/chat starts a fresh one."""
+    member = ctx.require_member()
+    chat = chatmod.open_chat(ctx.db, member)
+    if chat is None:  # already closed: show the latest ended chat
+        chat = ctx.db.scalar(select(Chat).where(Chat.member_id == member.id).order_by(Chat.id.desc()))
+        if chat is None:
+            return {"chat_id": None, "messages": [], "ai_enabled": ai_enabled(), "handed_off": False,
+                    "ended": True, "summary": None}
+        return _chat_payload(ctx, chat)
+    chatmod.end_chat(ctx.db, chat, ctx.now)
+    for stray in ctx.db.scalars(select(Chat).where(Chat.member_id == member.id, Chat.ended_at.is_(None),
+                                                    Chat.id != chat.id)):
+        chatmod.end_chat(ctx.db, stray, ctx.now)  # never leave an older chat open
+    ctx.db.add(ChatMessage(chat_id=chat.id, role="assistant", created_at=ctx.now,
+                           text=f"Thanks, {member.first_name}. I've saved a note of this chat, so next time "
+                                "I'll remember what we sorted out.",
+                           data={"cards": [{"type": "concluded", "summary": chat.summary}]}))
+    ctx.db.commit()
+    return _chat_payload(ctx, chat)
+
+
+def _all_set(action: PendingAction, results: list[dict]) -> str:
+    """One short sentence on what a confirmed proposal changed (no AI)."""
+    done = [c for c, r in zip(action.actions, results) if r["ok"]]
+    chosen = [c for c in done if c["type"] == "choose"]
+    if chosen and len(chosen) == len(done):
+        if len(chosen) > 1:
+            return f"Your {len(chosen)} dinners are chosen"
+        d = date.fromisoformat(chosen[0]["date"])
+        return f"Your dinner for {d.strftime('%A')} {d.day} {d.strftime('%B')} is chosen"
+    return "I've made that change" if len(done) == 1 else f"I've made those {len(done)} changes"
+
+
 @router.post("/api/chat/actions/{action_id}/{decision}")
 def chat_action(ctx: CtxDep, action_id: int, decision: str):
     member = ctx.require_member()
@@ -148,6 +193,8 @@ def chat_action(ctx: CtxDep, action_id: int, decision: str):
     if decision == "cancel":
         action.status, action.resolved_at = "cancelled", ctx.now
         ctx.db.add(ChatMessage(chat_id=chat.id, role="notice", text="Not changed.", created_at=ctx.now))
+        ctx.db.add(ChatMessage(chat_id=chat.id, role="assistant", created_at=ctx.now,
+                               text="No problem, nothing has changed. Would you like me to suggest something else?"))
         ctx.db.commit()
         return _chat_payload(ctx, chat)
     if decision != "confirm":
@@ -169,6 +216,15 @@ def chat_action(ctx: CtxDep, action_id: int, decision: str):
     if failed:
         text += " Couldn't do: " + "; ".join(f"{r['label']} ({r['error']})" for r in failed)
     ctx.db.add(ChatMessage(chat_id=chat.id, role="notice", text=text, created_at=ctx.now))
+    if done:
+        ok_changes = [c for c, r in zip(action.actions, results) if r["ok"]]
+        sc = chatmod.proposal_showcase(ctx.db, member, ok_changes, action.id, mode="confirmed")
+        ctx.db.add(ChatMessage(chat_id=chat.id, role="assistant", created_at=ctx.now, data={"showcase": sc} if sc else None,
+                               text=f"All set. {_all_set(action, results)}. Anything else I can help with? If that's "
+                                    "everything, just close the chat and I'll save a note of it."))
+    else:
+        ctx.db.add(ChatMessage(chat_id=chat.id, role="assistant", created_at=ctx.now,
+                               text="Sorry, I couldn't make that change. Would you like me to suggest something else?"))
     ctx.log("chat_confirm", "/chat")
     ctx.db.commit()
     return _chat_payload(ctx, chat)

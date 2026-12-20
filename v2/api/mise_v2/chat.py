@@ -33,6 +33,7 @@ from .models import (
     Dinner,
     Handoff,
     Member,
+    MenuItem,
     PendingAction,
     Rating,
     Recipe,
@@ -60,7 +61,7 @@ How you work:
 - You never change anything directly. To choose, swap, skip, unskip, add or remove a night, switch
   a format, pause the plan or change allergies, call propose_changes. The member then sees the
   changes with a Confirm button. After proposing, say in one sentence what you proposed and that
-  they can confirm it. Don't claim it's done until they confirm.
+  they can confirm it on the card or in the panel on the left. Don't claim it's done until they confirm.
 - When they ask to add a night, propose the add straight away (type "add"); a night with no dinner
   chosen gets Chef's choice, and they can pick a dinner afterwards. Don't make them choose first.
 - When suggesting dinners for several nights, call suggest_dinners, then propose your picks with
@@ -79,20 +80,80 @@ How you work:
 - If they want to cancel: call request_cancel straight away. It passes it to a person and offers a
   pause instead. Then reply kindly in one or two sentences. Never argue or ask them to justify it.
 - Stay on topic (dinners, deliveries, their account). Politely decline anything else.
+- End every reply with one clear question or next step. When the member says they're done ("thanks,
+  that's all", "bye", "no that's it") and nothing is waiting for their Confirm, reply with a short warm
+  close and call end_conversation.
 
-TASTE QUIZ: if the profile says quiz_done is false, start (or continue) a short friendly quiz before
-anything else, one question at a time, 6 questions at most: what they love eating; anything they
+TASTE QUIZ: if the profile says quiz_done is false and the member hasn't asked for anything specific
+(they just said hi), start (or continue) a short friendly quiz, one question at a time, 6 questions at most: what they love eating; anything they
 don't like; how spicy (none, mild, medium, hot); who's eating (household); how long they're happy to
 cook on a weeknight; ready to heat or cook it yourself by default. Save each answer with
 update_taste_profile as you go, except the format: if it differs from their current default, propose
 it with propose_changes (type "format", no date) so they confirm it. Allergies are already on their account (shown below); just confirm
 them. When done, call update_taste_profile with quiz_done=true, then offer to pick dinners for their
 coming nights with suggest_dinners.
+If they ask for something specific (pick dinners, skip a night...), do that first using what you
+already know, then offer the quiz in one line at the end.
 """
 
 
 class _ScriptedFake:
     """Marker base so tests can recognise the fake model; see tests/fakes.py."""
+
+
+# ---------------------------------------------------------------- showcase: dinners shown in the panel beside the chat
+
+SHOWCASE_MAX = 8
+
+
+def _day_title(d: date) -> str:
+    return f"{d.strftime('%A')} {d.day} {d.strftime('%B')}"
+
+
+def showcase(mode: str, title: str, items: list[dict], action_id: int | None = None) -> dict:
+    return {"mode": mode, "title": title, "action_id": action_id, "items": items[:SHOWCASE_MAX]}
+
+
+def showcase_item(member: Member, r: Recipe, night: date | None = None, slot: str | None = None,
+                  is_new: bool = False, reasons: list[str] | None = None, fmt: str | None = None) -> dict:
+    tags = [label for label, on in [("Vegan", r.is_vegan), ("Vegetarian", r.is_vegetarian),
+                                    ("Gluten free", r.gluten_free), ("Dairy free", r.dairy_free),
+                                    ("Premium", r.premium), ("New", is_new)] if on]
+    conflict = rules.allergen_conflict(member, r)
+    blocked = (f"Contains {rules.allergen_names(conflict)}" if conflict
+               else None if rules.suits_diet(member, r) else "Not vegetarian")
+    return {"recipe_id": r.id, "name": r.name, "image": f"/img/recipes/recipe-{r.id:02d}.webp",
+            "night": night.isoformat() if night else None, "slot": slot, "cuisine": r.cuisine,
+            "minutes": r.minutes, "spice": r.spice, "tags": tags, "allergens": [ALLERGENS[a] for a in r.allergens],
+            "blocked": blocked, "reasons": reasons or [], "format": fmt}
+
+
+def menu_showcase(db: Session, member: Member, d: date) -> dict:
+    items = [showcase_item(member, i.recipe, d, i.slot, i.is_new) for i in rules.menu_items(db, d)]
+    return showcase("browse", f"Menu for {_day_title(d)}", items)
+
+
+def _menu_item(db: Session, d: date, recipe_id: int) -> MenuItem | None:
+    return db.scalar(select(MenuItem).where(MenuItem.menu_date == d, MenuItem.recipe_id == recipe_id))
+
+
+def proposal_showcase(db: Session, member: Member, changes: list[dict], action_id: int,
+                      mode: str = "confirm") -> dict | None:
+    """The chosen dinners of a proposal; None when it chooses no dinner (a skip, a pause...)."""
+    items = []
+    for c in changes:
+        recipe = db.get(Recipe, c["recipe_id"]) if c["type"] == "choose" and c.get("recipe_id") else None
+        if recipe is None:
+            continue
+        d = date.fromisoformat(c["date"])
+        dinner = rules.get_dinner(db, member, d)
+        item = _menu_item(db, d, recipe.id)
+        items.append(showcase_item(member, recipe, d, item.slot if item else None, bool(item and item.is_new),
+                                   [c["reason"]] if c.get("reason") else [],
+                                   c.get("format") or (dinner.format if dinner else member.default_format)))
+    if not items:
+        return None
+    return showcase(mode, "Confirm your dinners" if mode == "confirm" else "Locked in", items, action_id)
 
 
 # ---------------------------------------------------------------- chat lifecycle
@@ -145,6 +206,9 @@ def start_chat(db: Session, member: Member, now: datetime) -> Chat:
         else:
             text = (f"Hi {name}! I can pick dinners for your coming nights, swap or skip a night, or answer "
                     "questions about what's in a dinner. What would you like?")
+    open_dates = rules.open_menu_dates(db, now)
+    if open_dates:  # so the panel beside the chat is never empty
+        data = {**(data or {}), "showcase": menu_showcase(db, member, open_dates[0])}
     db.add(ChatMessage(chat_id=chat.id, role="assistant", text=text, data=data, created_at=now))
     db.flush()
     return chat
@@ -262,8 +326,17 @@ def apply_change(db: Session, member: Member, c: dict, now: datetime) -> str:
     return _describe(db, c)
 
 
-def build_tools(db: Session, member: Member, chat: Chat, now: datetime, cards: list[dict]):
-    """The agent's tools, bound to this member and turn. `cards` collects what the UI shows."""
+def build_tools(db: Session, member: Member, chat: Chat, now: datetime, cards: list[dict],
+                turn: dict | None = None):
+    """The agent's tools, bound to this member and turn. `cards` collects what the UI shows;
+    `turn` collects the turn's showcase and whether the member is done (see run_turn)."""
+    turn = {} if turn is None else turn
+
+    def show(sc: dict | None) -> None:
+        """Within a turn, dinners waiting for Confirm beat browsing; otherwise the latest wins."""
+        current = turn.get("showcase")
+        if sc and sc["items"] and not (current and current["mode"] == "confirm" and sc["mode"] != "confirm"):
+            turn["showcase"] = sc
 
     def fmt_recipe(r: Recipe, slot: str | None = None) -> dict:
         conflict = rules.allergen_conflict(member, r)
@@ -309,6 +382,7 @@ def build_tools(db: Session, member: Member, chat: Chat, now: datetime, cards: l
         if not rules.menu_is_live(db, d, now):
             return json.dumps({"night": _night_line(d), "menu": None,
                                "note": f"Not out yet. Goes live {rules.menu_live_at(d).strftime('%A %-d %B at 9am')}."})
+        show(menu_showcase(db, member, d))
         return json.dumps({"night": _night_line(d), "can_still_change": now < rules.cutoff_at(d),
                            "menu": [fmt_recipe(i.recipe, i.slot) for i in rules.menu_items(db, d)]})
 
@@ -319,7 +393,7 @@ def build_tools(db: Session, member: Member, chat: Chat, now: datetime, cards: l
         """Search every night whose menu is out and can still be changed, by meaning-friendly filters
         (e.g. "quick vegetarian dinner" = vegetarian=True, max_cook_minutes=25). Returns matching
         dinners and the nights they're on. Only dinners allowed for this member."""
-        found = []
+        found, shown = [], []
         for d in rules.open_menu_dates(db, now):
             for i in rules.menu_items(db, d):
                 r = i.recipe
@@ -336,6 +410,8 @@ def build_tools(db: Session, member: Member, chat: Chat, now: datetime, cards: l
                 if keyword and keyword.lower() not in f"{r.name} {r.description}".lower():
                     continue
                 found.append({"night": _night_line(d), **fmt_recipe(r, i.slot)})
+                shown.append(showcase_item(member, r, d, i.slot, i.is_new))
+        show(showcase("browse", "Dinners that match", shown))
         return json.dumps(found[:20] or {"note": "No dinners match on the open nights."})
 
     @tool
@@ -351,7 +427,7 @@ def build_tools(db: Session, member: Member, chat: Chat, now: datetime, cards: l
                 Dinner.dinner_date.in_(rules.open_menu_dates(db, now))).order_by(Dinner.dinner_date))]
         profile = db.get(TasteProfile, member.id)
         sig, pop = picks.member_signals(db, member), picks.popularity(db)
-        out = []
+        out, shown = [], []
         for d in nights:
             if not rules.menu_is_live(db, d, now) or now >= rules.cutoff_at(d):
                 out.append({"night": _night_line(d), "note": "menu not out yet or too late to change"})
@@ -359,8 +435,14 @@ def build_tools(db: Session, member: Member, chat: Chat, now: datetime, cards: l
             dinner = rules.get_dinner(db, member, d)
             fmt = dinner.format if dinner else member.default_format
             ranked = picks.best_for_night(db, member, d, profile=profile, sig=sig, pop=pop, fmt=fmt)
+            if ranked:
+                top = ranked[0].recipe
+                item = _menu_item(db, d, top.id)
+                shown.append(showcase_item(member, top, d, item.slot if item else None, bool(item and item.is_new),
+                                           ranked[0].facts, fmt))
             out.append({"night": _night_line(d), "format": fmt, "options": [
                 {"recipe_id": p.recipe.id, "name": p.recipe.name, "facts": p.facts} for p in ranked[:2]]})
+        show(showcase("browse", "Picked for you", shown))
         return json.dumps(out or {"note": "No open nights without a dinner chosen."})
 
     @tool
@@ -390,6 +472,7 @@ def build_tools(db: Session, member: Member, chat: Chat, now: datetime, cards: l
                       "items": [{"label": a["label"], "reason": a.get("reason"),
                                  "image": f"/img/recipes/recipe-{a['recipe_id']:02d}.webp" if a.get("recipe_id") else None}
                                 for a in ok]})
+        show(proposal_showcase(db, member, ok, action.id))
         return {"proposed": True, "action_id": action.id, "count": len(ok), "problems": problems}
 
     @tool
@@ -470,8 +553,20 @@ def build_tools(db: Session, member: Member, chat: Chat, now: datetime, cards: l
             "No pause offered: " + "; ".join(p["problem"] for p in pause["problems"])
         return f"{msg} {offered}"
 
+    @tool
+    def end_conversation(closing_line: str) -> str:
+        """Close the chat when the member signals they're finished ("thanks, that's all", "bye", "no
+        that's it") and nothing is waiting for their Confirm. The chat is saved with a summary so you
+        remember it next time. closing_line: your short, warm goodbye."""
+        waiting = db.scalar(select(PendingAction.id).where(PendingAction.chat_id == chat.id,
+                                                           PendingAction.status == "pending").limit(1))
+        if waiting:
+            return "Not closed: a proposal is still waiting for the member to confirm or cancel. Ask about it first."
+        turn["end"] = closing_line.strip() or "Thanks, enjoy your dinners!"
+        return "The chat will close after this reply. Say goodbye in one or two sentences."
+
     tools = [get_my_nights, get_menu, find_dinners, suggest_dinners, propose_changes, update_taste_profile,
-             search_past_chats, rate_dinner, hand_off, request_cancel]
+             search_past_chats, rate_dinner, hand_off, request_cancel, end_conversation]
     # Claude often asks for several tools at once and LangChain runs them in parallel threads.
     # They all share this request's database session, so they must take turns.
     lock = threading.Lock()
@@ -529,15 +624,22 @@ def run_turn(db: Session, member: Member, chat: Chat, text: str, now: datetime) 
         break
 
     cards: list[dict] = []
+    turn: dict = {}
     llm, logger = ai.model("chat", purpose="chat", chat_id=chat.id, effort="low")
-    agent = create_agent(llm, build_tools(db, member, chat, now, cards),
+    agent = create_agent(llm, build_tools(db, member, chat, now, cards, turn),
                          system_prompt=SYSTEM_PROMPT + "\n\n" + member_context(db, member, now))
     result = agent.invoke({"messages": messages}, config={"callbacks": [logger], "recursion_limit": 16})
     reply = next((m for m in reversed(result["messages"]) if isinstance(m, AIMessage) and _text(m)), None)
-    out = ChatMessage(chat_id=chat.id, role="assistant", text=_text(reply) if reply else "Sorry, I didn't catch that.",
-                      data={"cards": cards} if cards else None, created_at=now)
+    text = _text(reply) if reply else turn.get("end") or "Sorry, I didn't catch that."
+    out = ChatMessage(chat_id=chat.id, role="assistant", text=text, created_at=now)
     db.add(out)
     chat.last_message_at, chat.turns = now, chat.turns + 1
+    db.flush()
+    if turn.get("end"):  # the agent called end_conversation: close the chat after its goodbye
+        end_chat(db, chat, now)
+        cards.append({"type": "concluded", "summary": chat.summary})
+    data = {**({"cards": cards} if cards else {}), **({"showcase": turn["showcase"]} if turn.get("showcase") else {})}
+    out.data = data or None
     db.flush()
     return out
 
@@ -568,7 +670,9 @@ Chat:
 
 def end_chat(db: Session, chat: Chat, now: datetime) -> Chat:
     """Close a chat: Haiku writes the summary and complaint tags; the chat is embedded for search."""
-    msgs = [m for m in chat.messages if m.role in ("user", "assistant", "staff")]
+    db.flush()  # read the messages fresh: chat.messages may have been loaded before this turn's
+    msgs = [m for m in db.scalars(select(ChatMessage).where(ChatMessage.chat_id == chat.id).order_by(ChatMessage.id))
+            if m.role in ("user", "assistant", "staff")]
     chat.ended_at = now
     if not any(m.role == "user" for m in msgs):
         db.flush()

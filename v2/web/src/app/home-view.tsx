@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 
-import { MealImage } from "@/components/meal-image";
 import { useApi, useReference } from "@/lib/api";
-import { longDate, money } from "@/lib/format";
+import { money } from "@/lib/format";
 import type { MenuRecipe, Recipe } from "@/lib/types";
-import { btn } from "@/lib/ui";
+
+import { ChatHero } from "./chat-hero";
 
 const STEPS = [
   { n: "01", title: "Pick your nights", text: "Any 3 to 7 nights a week. Skip a night, or add one, whenever you like." },
@@ -22,40 +22,7 @@ export function HomeView() {
 
   return (
     <>
-      <section className="mx-auto grid w-full max-w-[1240px] items-center gap-12 px-4 py-12 sm:px-6 lg:grid-cols-[1.05fr_1fr]">
-        <div className="grid items-center gap-7 sm:grid-cols-[auto_1fr]">
-          <span
-            aria-hidden
-            className="hidden border-r border-line-strong pr-7 font-serif text-[clamp(9rem,18vw,17rem)] leading-[0.8] text-green sm:block"
-          >
-            7
-          </span>
-          <div>
-            <h1 className="mb-4 text-[clamp(2.4rem,4.6vw,4.3rem)]">Dinner, any night you like.</h1>
-            <p className="mb-6 text-xl">
-              Chef-cooked dinners from a Sydney kitchen that runs every day. Ready to heat, or cook it yourself.
-            </p>
-            <Link href="/menu" className={btn("primary", "lg")}>
-              See the menu <span aria-hidden>→</span>
-            </Link>
-          </div>
-        </div>
-        <div>
-          {data?.date && <p className="eyebrow mb-3 text-stone">On the menu {longDate(data.date)}</p>}
-          <div className="grid grid-cols-2 gap-5">
-            {(data?.featured ?? Array.from({ length: 4 }, () => null)).map((r, i) =>
-              r ? (
-                <figure key={r.id}>
-                  <MealImage src={r.image} name={r.name} className="aspect-square rounded-sm" priority sizes="(max-width: 1024px) 50vw, 280px" />
-                  <figcaption className="eyebrow mt-2.5 text-center text-[0.7rem]">{r.name}</figcaption>
-                </figure>
-              ) : (
-                <div key={i} className="aspect-square animate-pulse rounded-sm bg-line" />
-              ),
-            )}
-          </div>
-        </div>
-      </section>
+      <ChatHero date={data?.date ?? null} featured={data?.featured} />
 
       <section
         id="how"

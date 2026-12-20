@@ -6,6 +6,7 @@ Errors from the rules come back as 400 {"detail": "<message for the member>"}.
 
 from __future__ import annotations
 
+import os
 from datetime import date, datetime
 from typing import Annotated
 
@@ -32,7 +33,9 @@ from .models import (
 )
 
 app = FastAPI(title="Mise Club v2 API", docs_url="/api/docs", openapi_url="/api/openapi.json", redoc_url=None)
-app.add_middleware(SessionMiddleware, secret_key=SECRET_KEY, session_cookie="mise_v2", same_site="lax")
+# Behind HTTPS in production (MISE_SECURE_COOKIES=1) the login cookie is never sent over plain HTTP.
+app.add_middleware(SessionMiddleware, secret_key=SECRET_KEY, session_cookie="mise_v2", same_site="lax",
+                   https_only=os.environ.get("MISE_SECURE_COOKIES") == "1")
 
 CONTACT_TOPICS = {
     "delivery": "Where's my dinner / delivery time",

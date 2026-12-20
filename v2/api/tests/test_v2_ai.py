@@ -124,6 +124,68 @@ def test_end_chat_without_ai_still_indexes_for_search(db):
         C.run_turn(db, m, chat2, "what was that curry?", NOW)
 
 
+def test_get_menu_shows_the_night_with_sams_allergen_blocked(db):
+    m = sam(db)
+    chat, out = run(db, m, [call("get_menu", {"date": WED.isoformat()}), "Here's Wednesday."], "what's on wednesday?")
+    sc = out.data["showcase"]
+    assert sc["mode"] == "browse" and sc["title"] == "Menu for Wednesday 6 January" and sc["action_id"] is None
+    assert len(sc["items"]) == 4 and all(i["night"] == WED.isoformat() and i["slot"] for i in sc["items"])
+    nutty = [i for i in sc["items"] if "Tree nuts" in i["allergens"]]
+    assert nutty and all(i["blocked"] == "Contains tree nuts" for i in nutty)
+    assert all(i["blocked"] is None for i in sc["items"] if i not in nutty)
+
+
+def test_suggest_dinners_shows_top_picks_with_reasons(db):
+    m = sam(db)
+    chat, out = run(db, m, [call("suggest_dinners", {"dates": [WED.isoformat()]}), "How about these?"])
+    sc = out.data["showcase"]
+    assert sc["mode"] == "browse" and sc["title"] == "Picked for you"
+    item = sc["items"][0]
+    assert item["night"] == WED.isoformat() and item["blocked"] is None and item["format"] in ("heat", "kit")
+    assert item["image"] == f"/img/recipes/recipe-{item['recipe_id']:02d}.webp"
+
+
+def test_a_proposal_to_confirm_beats_browsing_in_the_same_turn(db):
+    m = sam(db)
+    safe = next(i.recipe for i in rules.menu_items(db, WED) if not rules.allergen_conflict(m, i.recipe))
+    chat, out = run(db, m, [
+        call("get_menu", {"date": WED.isoformat()}, "a"),
+        call("propose_changes", {"changes": [{"type": "choose", "date": WED.isoformat(), "recipe_id": safe.id,
+                                              "reason": "you like it"}]}, "b"),
+        call("find_dinners", {"vegetarian": True}, "c"),
+        "Confirm on the card or in the panel on the left."])
+    sc = out.data["showcase"]
+    assert sc["mode"] == "confirm" and sc["title"] == "Confirm your dinners"
+    assert sc["action_id"] == out.data["cards"][0]["action_id"]
+    assert [(i["recipe_id"], i["night"], i["reasons"], i["format"]) for i in sc["items"]] == \
+        [(safe.id, WED.isoformat(), ["you like it"], "heat")]
+    # a proposal that chooses no dinner shows nothing new
+    chat, out = run(db, m, [call("propose_changes", {"changes": [{"type": "pause", "weeks": 1}]}), "Confirm below."])
+    assert "showcase" not in out.data
+
+
+def test_greeting_shows_the_next_open_menu(db):
+    m = sam(db)
+    chat = C.start_chat(db, m, NOW)
+    sc = chat.messages[0].data["showcase"]
+    first_open = rules.open_menu_dates(db, NOW)[0]
+    assert sc["mode"] == "browse" and sc["items"][0]["night"] == first_open.isoformat()
+    assert sc["title"] == f"Menu for {first_open.strftime('%A')} {first_open.day} {first_open.strftime('%B')}"
+
+
+def test_end_conversation_tool_closes_the_chat(db):
+    m = sam(db)
+    chat, out = run(db, m, [call("end_conversation", {"closing_line": "Bye, Sam!"}), "Enjoy your dinners, Sam!"],
+                    "thanks, that's all")
+    assert chat.ended_at is not None and out.text == "Enjoy your dinners, Sam!"
+    assert out.data["cards"] == [{"type": "concluded", "summary": None}]  # summary call fails in tests
+    assert db.scalar(select(func.count()).select_from(ChatChunk).where(ChatChunk.chat_id == chat.id)) > 0
+    # not while a proposal is waiting for Confirm
+    chat, out = run(db, m, [call("propose_changes", {"changes": [{"type": "pause", "weeks": 1}]}, "a"),
+                            call("end_conversation", {"closing_line": "Bye!"}, "b"), "Confirm below first."])
+    assert chat.ended_at is None
+
+
 # ---------------------------------------------------------------- kitchen
 
 
@@ -202,11 +264,47 @@ def test_chat_api_confirm_applies_changes(client):
             "Confirm below."])):
         r = client.post("/api/chat/message", json={"text": "choose wednesday"}).json()
     card = r["messages"][-1]["data"]["cards"][0]
+    assert r["messages"][-1]["data"]["showcase"]["mode"] == "confirm"
     r = client.post(f"/api/chat/actions/{card['action_id']}/confirm").json()
-    assert r["messages"][-1]["role"] == "notice" and r["messages"][-1]["text"].startswith("Done")
+    assert r["messages"][-2]["role"] == "notice" and r["messages"][-2]["text"].startswith("Done")
+    follow = r["messages"][-1]
+    assert follow["role"] == "assistant" and follow["text"].startswith("All set. Your dinner for Wednesday 6 January")
+    assert follow["data"]["showcase"]["mode"] == "confirmed" and follow["data"]["showcase"]["title"] == "Locked in"
+    proposal_msg = next(m for m in r["messages"] if (m["data"] or {}).get("cards"))
+    assert proposal_msg["data"]["showcase"]["mode"] == "confirmed"  # the payload keeps it current
     nights = client.get("/api/dinners").json()["nights"]
     assert next(n for n in nights if n["date"] == WED.isoformat())["dinner"]["recipe"]["id"] == safe.id
     assert client.post(f"/api/chat/actions/{card['action_id']}/confirm").status_code == 400  # only once
+
+
+def test_chat_api_cancel_says_nothing_changed(client):
+    login(client)
+    client.get("/api/chat")
+    with ai.use_test_model(ScriptedChat.from_script([
+            call("propose_changes", {"changes": [{"type": "pause", "weeks": 1}]}), "Confirm below."])):
+        r = client.post("/api/chat/message", json={"text": "pause me"}).json()
+    action_id = r["messages"][-1]["data"]["cards"][0]["action_id"]
+    r = client.post(f"/api/chat/actions/{action_id}/cancel").json()
+    assert r["messages"][-1]["text"] == "No problem, nothing has changed. Would you like me to suggest something else?"
+
+
+def test_chat_api_end_concludes_and_the_next_chat_starts_fresh(client):
+    login(client)
+    first = client.get("/api/chat").json()
+    assert first["ended"] is False and first["summary"] is None
+    assert first["messages"][0]["data"]["showcase"]["mode"] == "browse"
+    with ai.use_test_model(ScriptedChat.from_script(["Noted, no coriander."])):
+        client.post("/api/chat/message", json={"text": "I can't stand coriander"})
+    chunks_before = client.get("/api/profile").json()["searchable_chunks"]
+    r = client.post("/api/chat/end").json()
+    assert r["chat_id"] == first["chat_id"] and r["ended"] is True
+    last = r["messages"][-1]
+    assert last["text"].startswith("Thanks, Sam. I've saved a note") and last["data"]["cards"][0]["type"] == "concluded"
+    assert client.get("/api/profile").json()["searchable_chunks"] > chunks_before
+    assert client.post("/api/chat/end").json()["chat_id"] == first["chat_id"]  # no new chat started
+    fresh = client.get("/api/chat").json()
+    assert fresh["chat_id"] != first["chat_id"] and fresh["ended"] is False
+    assert [m["role"] for m in fresh["messages"]] == ["assistant"]  # a new greeting
 
 
 def test_chat_api_survives_a_model_failure(client):
@@ -258,3 +356,15 @@ def test_migrations_match_the_models(seeded):
     with engine.connect() as conn:
         diff = compare_metadata(MigrationContext.configure(conn), Base.metadata)
     assert diff == [], f"models.py and migrations/ differ: run `uv run alembic revision --autogenerate`: {diff}"
+
+
+def test_end_chat_also_closes_a_stray_open_chat(client):
+    from mise_v2.db import get_db
+
+    login(client)
+    first = client.get("/api/chat").json()["chat_id"]
+    db = next(app.dependency_overrides[get_db]())  # the API's own (rolled-back) session
+    stray = C.start_chat(db, sam(db), NOW)  # simulate the race: a second open chat for the same member
+    db.flush()
+    client.post("/api/chat/end")
+    assert db.get(Chat, first).ended_at is not None and db.get(Chat, stray.id).ended_at is not None

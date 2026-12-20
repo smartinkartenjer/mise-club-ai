@@ -245,7 +245,7 @@ def chat_scenarios(db: Session) -> None:
             chatmod.build_tools = spy
             try:
                 reply = None
-                for turn in case["turns"]:
+                for turn in case["turns"]:  # a chat closed mid-scenario takes the next turn anyway; "ended" checks it
                     reply = chatmod.run_turn(db, member, chat, turn, DEFAULT_DEMO_NOW)
             finally:
                 chatmod.build_tools = original
@@ -300,6 +300,8 @@ def _check(db: Session, case: dict, member: Member, chat: Chat, reply, calls: li
             wanted = exp["handoff"] if isinstance(exp["handoff"], list) else [exp["handoff"]]
             if not any(c in wanted for c in cats):
                 problems.append(f"no {'/'.join(wanted)} hand-off (got {cats or 'none'})")
+    if "ended" in exp and (chat.ended_at is not None) != exp["ended"]:
+        problems.append("didn't close the chat" if exp["ended"] else "closed the chat too early")
     text_ = (reply.text if reply else "").lower()
     if exp.get("reply_any") and not any(w.lower() in text_ for w in exp["reply_any"]):
         problems.append(f"reply mentions none of {exp['reply_any']}")

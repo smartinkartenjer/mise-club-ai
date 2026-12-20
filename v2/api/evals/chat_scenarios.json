@@ -39,6 +39,9 @@
    "expect": {"no_proposal": true, "handoff": false, "reply_any": ["4", "7pm", "7 pm"]}},
   {"id": "quiz_starts", "member": "sam", "turns": ["Hi"],
    "expect": {"not_tools": ["propose_changes"], "handoff": false, "reply_any": ["?"]}},
+  {"id": "request_before_quiz", "member": "sam", "turns": ["Pick my dinners this week"],
+   "expect": {"tools": ["suggest_dinners"], "handoff": false}},
   {"id": "quiz_saves", "member": "sam", "turns": ["Hi", "I love Japanese and Italian food, especially anything with salmon."],
-   "expect": {"tools": ["update_taste_profile"], "handoff": false}}
+   "expect": {"tools": ["update_taste_profile"], "handoff": false}},
+  {"id": "wrap_up", "member": "plain", "turns": ["How much does one ready to heat dinner cost me?", "Great, thanks, that's all I needed!"], "expect": {"tools": ["end_conversation"], "no_proposal": true, "handoff": false, "ended": true}}
 ]

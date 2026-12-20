@@ -126,17 +126,51 @@ export type ChatCard =
   | { type: "rate"; dinners: { dinner_id: number; date: string; name: string; image: string }[] }
   | { type: "handoff"; category: string }
   | { type: "offer_handoff" }
-  | { type: "profile_saved" };
+  | { type: "profile_saved" }
+  | { type: "concluded"; summary: string | null };
+
+/** A dinner shown big on the left of the chat lightbox. */
+export type ShowcaseItem = {
+  recipe_id: number;
+  name: string;
+  image: string;
+  night: string | null; // ISO date "2027-01-06"
+  slot: string | null;
+  cuisine: string;
+  minutes: number;
+  spice: number; // 0..3
+  tags: string[];
+  allergens: string[];
+  blocked: string | null;
+  reasons: string[];
+  format: "heat" | "kit" | null;
+};
+
+/** What the dinners panel beside the chat shows: dinners to browse, dinners to confirm, or confirmed ones. */
+export type Showcase = { mode: "browse" | "confirm" | "confirmed"; title: string; action_id: number | null; items: ShowcaseItem[] };
 
 export type ChatMsg = {
   id: number;
   role: "user" | "assistant" | "staff" | "notice";
   text: string;
-  data: { cards?: ChatCard[]; type?: string; dinners?: { dinner_id: number; date: string; name: string; image: string }[] } | null;
+  data: {
+    cards?: ChatCard[];
+    showcase?: Showcase;
+    type?: string;
+    dinners?: { dinner_id: number; date: string; name: string; image: string }[];
+  } | null;
   at: string;
 };
 
-export type ChatPayload = { chat_id: number; messages: ChatMsg[]; ai_enabled: boolean; handed_off: boolean };
+export type ChatPayload = {
+  chat_id: number;
+  messages: ChatMsg[];
+  ai_enabled: boolean;
+  handed_off: boolean;
+  /** Older APIs leave these out; treat missing as an open chat. */
+  ended?: boolean;
+  summary?: string | null;
+};
 
 export type TasteProfile = {
   likes: string[];

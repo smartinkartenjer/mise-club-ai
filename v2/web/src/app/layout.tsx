@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Fraunces, Inter } from "next/font/google";
 import { Suspense } from "react";
 
-import { ChatPanel } from "@/components/chat-panel";
+import { ChatProvider } from "@/components/chat/chat-provider";
 import { FlashBar, FlashProvider } from "@/components/flash";
 import { Footer } from "@/components/footer";
 import { Header } from "@/components/header";
@@ -28,13 +28,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </a>
         <Suspense fallback={<div className="min-h-[76px] border-b border-line" />}>
           <FlashProvider>
-            <Header />
-            <FlashBar />
-            <main id="main" className="flex-1">
-              {children}
-            </main>
-            <Footer />
-            <ChatPanel />
+            <ChatProvider>
+              <Header />
+              <FlashBar />
+              <main id="main" className="flex-1">
+                {children}
+              </main>
+              <Footer />
+            </ChatProvider>
           </FlashProvider>
         </Suspense>
       </body>
