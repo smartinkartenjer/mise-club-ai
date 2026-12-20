@@ -1,0 +1,27 @@
+# Local databases for Mise Club.
+#
+# v1 (the "before") runs on plain PostgreSQL 17, with no vector extension, because v1 has no AI.
+# v2 will add its own database service on the pgvector image, so the difference is visible.
+#
+# Port 5440 avoids clashing with other local databases.
+# The test database (mise_v1_test) is created by `make db` in v1/.
+services:
+  db-v1:
+    image: postgres:17
+    container_name: mise-v1-db
+    environment:
+      POSTGRES_USER: mise
+      POSTGRES_PASSWORD: mise
+      POSTGRES_DB: mise_v1
+    ports:
+      - "5440:5432"
+    volumes:
+      - mise-v1-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mise -d mise_v1"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  mise-v1-pgdata:
