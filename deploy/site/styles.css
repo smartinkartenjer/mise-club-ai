@@ -120,10 +120,10 @@ code { font-size: .92em; background: var(--card); border: 1px solid var(--rule);
 .btn-primary:hover { background: var(--ink); border-color: var(--ink); color: var(--paper); }
 .actions + .small { margin-top: 12px; }
 
-.ingredients { margin: 0; padding: 0; list-style: none; }
-.ingredients li { position: relative; padding: 12px 0 12px 28px; border-bottom: 1px dotted var(--rule); }
-.ingredients li::before { content: "✱"; position: absolute; left: 0; top: 12px; color: var(--accent); }
-.ingredients strong { font-weight: 600; }
+.features { margin: 0; padding: 0; list-style: none; }
+.features li { position: relative; padding: 12px 0 12px 28px; border-bottom: 1px dotted var(--rule); }
+.features li::before { content: "✱"; position: absolute; left: 0; top: 12px; color: var(--accent); }
+.features strong { font-weight: 600; }
 
 .stats { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; background: var(--rule); border: 1px solid var(--rule); }
 @media (min-width: 560px) { .stats { grid-template-columns: 1fr 1fr; } }
@@ -131,8 +131,8 @@ code { font-size: .92em; background: var(--card); border: 1px solid var(--rule);
 .stats b { font-family: var(--serif); font-weight: 400; font-size: 2.6rem; line-height: 1; color: var(--accent); }
 .stats span { color: var(--muted); font-size: .95rem; }
 
-.chef-note { margin-top: 32px; padding: 20px 24px; background: var(--card); border-left: 3px solid var(--accent); }
-.chef-note p:last-child { font-family: var(--serif); font-style: italic; font-size: 1.1rem; margin-top: 6px; }
+.design-note { margin-top: 32px; padding: 20px 24px; background: var(--card); border-left: 3px solid var(--accent); }
+.design-note p:last-child { font-family: var(--serif); font-style: italic; font-size: 1.1rem; margin-top: 6px; }
 .note-label { color: var(--accent); }
 
 .coming { display: grid; gap: 16px; }
