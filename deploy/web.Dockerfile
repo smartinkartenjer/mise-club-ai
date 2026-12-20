@@ -21,7 +21,11 @@ RUN if [ "$PREPARE_V1" = "1" ]; then node /tmp/prepare-v1-web.mjs /tmp/version-s
 RUN npx next build && npm prune --omit=dev
 
 FROM node:22-bookworm-slim
-ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
+# `next start` reads next.config.ts again at startup, so the base path and API address must be set here too.
+ARG API_URL
+ARG BASE_PATH=
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0 \
+    MISE_API_URL=${API_URL} MISE_BASE_PATH=${BASE_PATH}
 WORKDIR /app
 COPY --from=build --chown=node:node /app ./
 USER node

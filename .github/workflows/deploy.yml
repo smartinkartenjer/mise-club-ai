@@ -72,19 +72,28 @@ jobs:
           install -d -m 700 ~/.ssh
           printf '%s\n' "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
           printf '%s\n' "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+          printf 'Host *\n  ConnectTimeout 20\n  ServerAliveInterval 15\n' > ~/.ssh/config
+          # A new connection to the server occasionally times out; every step below is safe to repeat.
+          printf 'retry() { for i in 1 2 3 4; do "$@" && return 0; echo "retrying in $((i*15))s"; sleep $((i*15)); done; return 1; }\n' > ~/retry.sh
       - name: Copy server files
         if: env.DEPLOY_HOST != ''
         run: |
+          . ~/retry.sh
           site=deploy/site; [ -f deploy/site/index.html ] || site=deploy/holding   # CV site until it's merged
-          rsync -az --delete "$site/" "deploy@$DEPLOY_HOST:/opt/mise/site/"
+          retry rsync -az --delete "$site/" "deploy@$DEPLOY_HOST:/opt/mise/site/"
           # --inplace: Caddy's container mounts the Caddyfile itself, so it must keep the same file
-          rsync -az --inplace deploy/compose.yml deploy/Caddyfile deploy/remote-deploy.sh deploy/reset-demos.sh "deploy@$DEPLOY_HOST:/opt/mise/"
+          retry rsync -az --inplace deploy/compose.yml deploy/Caddyfile deploy/remote-deploy.sh deploy/reset-demos.sh "deploy@$DEPLOY_HOST:/opt/mise/"
       - name: Deploy
         if: env.DEPLOY_HOST != ''
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          . ~/retry.sh
+          login() { printf '%s' "$GHCR_TOKEN" | ssh "deploy@$DEPLOY_HOST" "docker login ghcr.io -u '${{ github.actor }}' --password-stdin >/dev/null"; }
           # The token goes over stdin, so it never appears in a command line on the server.
-          printf '%s' "$GHCR_TOKEN" | ssh "deploy@$DEPLOY_HOST" "docker login ghcr.io -u '${{ github.actor }}' --password-stdin >/dev/null"
-          ssh "deploy@$DEPLOY_HOST" "cd /opt/mise && (docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile >/dev/null 2>&1 || true) \
-            && ./remote-deploy.sh '$SHA'; status=\$?; docker logout ghcr.io >/dev/null; exit \$status"
+          retry login
+          retry ssh "deploy@$DEPLOY_HOST" "cd /opt/mise && (docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile >/dev/null 2>&1 || true) \
+            && ./remote-deploy.sh '$SHA'"
+      - name: Log out of the registry on the server
+        if: always() && env.DEPLOY_HOST != ''
+        run: ssh "deploy@$DEPLOY_HOST" "docker logout ghcr.io >/dev/null" || true
