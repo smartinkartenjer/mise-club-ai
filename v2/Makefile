@@ -35,7 +35,7 @@ dev:     ## API and site together; Ctrl+C stops both
 
 test:    ## API tests (against mise_v2_test, never calls Claude), then type-check and lint the site
 	cd api && uv run pytest -q
-	cd web && npx tsc --noEmit && npx eslint src
+	cd web && npx next typegen && npx tsc --noEmit && npx eslint src
 
 evals:   ## the free evals (allergens, picks, kitchen sums, risk backtest); scores show on the staff Evals page
 	cd api && uv run python -m mise_v2.evals

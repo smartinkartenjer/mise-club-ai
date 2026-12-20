@@ -39,7 +39,7 @@ jobs:
         with: { node-version: 22, cache: npm, cache-dependency-path: v1/web/package-lock.json }
       - run: uv sync && uv run pytest -q
         working-directory: v1/api
-      - run: npm ci && npx tsc --noEmit && npx eslint src
+      - run: npm ci && npx next typegen && npx tsc --noEmit && npx eslint src
         working-directory: v1/web
 
   v2:
@@ -71,5 +71,5 @@ jobs:
         run: uv run python -m mise_v2.evals
         working-directory: v2/api
       - name: Site type check, lint and build
-        run: npm ci && npx tsc --noEmit && npx eslint src && npx next build
+        run: npm ci && npx next typegen && npx tsc --noEmit && npx eslint src && npx next build
         working-directory: v2/web
