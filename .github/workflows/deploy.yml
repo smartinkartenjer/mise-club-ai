@@ -28,8 +28,8 @@ jobs:
         include:
           - { name: v1-api, file: deploy/api.Dockerfile, context: v1/api, args: "PKG=mise_v1" }
           - { name: v2-api, file: deploy/api.Dockerfile, context: v2/api, args: "PKG=mise_v2" }
-          - { name: v1-web, file: deploy/web.Dockerfile, context: v1/web, args: "API_URL=http://v1-api:8000\nADD_VERSION_SWITCH=v1" }
-          - { name: v2-web, file: deploy/web.Dockerfile, context: v2/web, args: "API_URL=http://v2-api:8000" }
+          - { name: v1-web, file: deploy/web.Dockerfile, context: v1/web, args: "API_URL=http://v1-api:8000\nBASE_PATH=/mise-club\nPREPARE_V1=1" }
+          - { name: v2-web, file: deploy/web.Dockerfile, context: v2/web, args: "API_URL=http://v2-api:8000\nBASE_PATH=/mise-club" }
     steps:
       - uses: actions/checkout@v4
         with: { ref: "${{ env.SHA }}" }

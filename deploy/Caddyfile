@@ -17,37 +17,45 @@
 	}
 }
 
-# CV and portfolio: a static site.
+# martinrajs.com: the CV site at the root, and each project under its own path.
 {$SITE_DOMAIN} {
 	import common
-	root * /srv/site
-	file_server
-}
 
-www.{$SITE_DOMAIN} {
-	redir https://{$SITE_DOMAIN}{uri} permanent
-}
+	# Mise Club at /mise-club. Both versions are built with that base path; the header's
+	# "Old version / New version" switch sets the mise_version cookie (path /mise-club) and
+	# every request goes to v1 when it says v1, to v2 otherwise.
+	@mise_v1 header_regexp mise_version Cookie (^|;\s*)mise_version=v1(;|$)
 
-# Mise Club: one address for both versions. The header's "Old version / New version" switch sets the
-# mise_version cookie; v1 gets every request (pages and /api/*) when it says v1, v2 otherwise.
-mise.{$SITE_DOMAIN} {
-	import common
-	header Vary Cookie
-	@v1 header_regexp mise_version Cookie (^|;\s*)mise_version=v1(;|$)
-	handle @v1 {
-		handle /api/* {
+	handle /mise-club/api/* {
+		header Vary Cookie
+		uri strip_prefix /mise-club
+		@api_v1 header_regexp mise_version Cookie (^|;\s*)mise_version=v1(;|$)
+		handle @api_v1 {
 			reverse_proxy v1-api:8000
 		}
 		handle {
-			reverse_proxy v1-web:3000
+			reverse_proxy v2-api:8000
 		}
 	}
-	handle {
-		handle /api/* {
-			reverse_proxy v2-api:8000
+
+	@mise path /mise-club /mise-club/*
+	handle @mise {
+		header Vary Cookie
+		handle @mise_v1 {
+			reverse_proxy v1-web:3000
 		}
 		handle {
 			reverse_proxy v2-web:3000
 		}
 	}
+
+	# Everything else: the static CV site.
+	handle {
+		root * /srv/site
+		file_server
+	}
+}
+
+www.{$SITE_DOMAIN} {
+	redir https://{$SITE_DOMAIN}{uri} permanent
 }

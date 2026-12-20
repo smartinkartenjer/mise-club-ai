@@ -3,6 +3,8 @@
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 
+import { pathWithoutBase } from "@/lib/base-path";
+
 type Flash = { message: string; kind: "info" | "error"; path: string; id: number };
 type FlashApi = { show: (message: string, kind?: "info" | "error", path?: string) => void };
 
@@ -18,7 +20,7 @@ export function FlashProvider({ children }: { children: React.ReactNode }) {
   const [flash, setFlash] = useState<Flash | null>(null);
   const show = useCallback(
     (message: string, kind: "info" | "error" = "info", path?: string) =>
-      setFlash({ message, kind, path: path ?? window.location.pathname, id: Date.now() }),
+      setFlash({ message, kind, path: path ?? pathWithoutBase(window.location.pathname), id: Date.now() }),
     [],
   );
   const dismiss = useCallback(() => setFlash(null), []);

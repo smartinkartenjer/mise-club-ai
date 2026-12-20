@@ -4,6 +4,7 @@ import useSWR, { mutate } from "swr";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 
+import { withBase } from "./base-path";
 import type { Reference, Session } from "./types";
 
 export class ApiError extends Error {
@@ -26,11 +27,11 @@ async function handle<T>(res: Response): Promise<T> {
 }
 
 export function apiGet<T>(path: string): Promise<T> {
-  return fetch(path, { credentials: "same-origin", cache: "no-store" }).then((r) => handle<T>(r));
+  return fetch(withBase(path), { credentials: "same-origin", cache: "no-store" }).then((r) => handle<T>(r));
 }
 
 export async function apiSend<T>(path: string, body?: unknown, method = "POST"): Promise<T> {
-  const res = await fetch(path, {
+  const res = await fetch(withBase(path), {
     method,
     credentials: "same-origin",
     headers: body === undefined ? undefined : { "Content-Type": "application/json" },

@@ -1,5 +1,7 @@
 import Image from "next/image";
 
+import { withBase } from "@/lib/base-path";
+
 /** A meal photo (AI-generated illustration, see the footer). Square-ish crops come from object-cover. */
 export function MealImage({
   src,
@@ -16,7 +18,7 @@ export function MealImage({
 }) {
   return (
     <div className={`relative overflow-hidden bg-line ${className}`}>
-      <Image src={src} alt={name} fill sizes={sizes} className="object-cover" priority={priority} />
+      <Image src={withBase(src)} alt={name} fill sizes={sizes} className="object-cover" priority={priority} />
     </div>
   );
 }

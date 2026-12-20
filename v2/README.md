@@ -45,7 +45,7 @@ The demo clock is the same as v1's: Monday 4 January 2027, 10am, cut-off day for
 
 ## Old version / New version
 
-The header has a switch between v1 and v2. Locally it jumps between :3000 and :3001 (run v1 and v2 side by side); on the server both live at one address, mise.martinrajs.com, and the switch sets a cookie the proxy routes on. A visitor logged in as Sam stays logged in. See `../deploy/README.md`.
+The header has a switch between v1 and v2. Locally it jumps between :3000 and :3001 (run v1 and v2 side by side); on the server both live at one address, martinrajs.com/mise-club, and the switch sets a cookie the proxy routes on. The sites are built with that base path (`MISE_BASE_PATH`); locally it's empty. A visitor logged in as Sam stays logged in. See `../deploy/README.md`.
 
 ## How the AI is put together
 

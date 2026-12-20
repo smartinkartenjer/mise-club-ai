@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # One-time setup of a fresh Ubuntu 24.04 server, run as root:
-#   ssh root@SERVER_IP 'bash -s' -- "<deploy public key>" "<domain>" < deploy/server-setup.sh
+#   ssh root@SERVER_IP "bash -s -- '<deploy public key>' <domain>" < deploy/server-setup.sh
+# (quote the key INSIDE the remote command: ssh joins its arguments into one string for the remote shell)
 # Safe to run again. It never prints secrets.
 #   - Docker (Ubuntu's packages), log rotation, 2 GB swap (the box has 4 GB RAM)
 #   - firewall: only SSH, HTTP and HTTPS; automatic security updates; fail2ban for SSH
