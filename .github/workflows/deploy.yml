@@ -44,6 +44,7 @@ jobs:
           build-contexts: |
             switch=v2/web/src/components
             tools=deploy
+            ops=v2/ops
           platforms: linux/amd64
           push: true
           tags: |
