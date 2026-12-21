@@ -8,6 +8,7 @@ import { apiSend, refreshAll, useSession } from "@/lib/api";
 import { clockLabel, clockValue } from "@/lib/format";
 import { btn } from "@/lib/ui";
 import { useFlash } from "./flash";
+import { OPEN_INTRO_EVENT } from "@/components/intro-gate";
 
 export function Footer() {
   const { data } = useSession();
@@ -38,6 +39,13 @@ export function Footer() {
           <Link href="/#how" className="text-ink">How it works</Link>
           <Link href="/contact" className="text-ink">Contact us</Link>
           <Link href="/staff" className="text-ink">Staff</Link>
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new Event(OPEN_INTRO_EVENT))}
+            className="cursor-pointer text-ink underline-offset-4 hover:underline"
+          >
+            Watch the 90-second intro
+          </button>
           {data?.member && (
             <button onClick={logout} className="cursor-pointer text-green underline underline-offset-4">
               Log out

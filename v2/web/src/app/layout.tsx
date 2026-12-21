@@ -6,6 +6,7 @@ import { ChatProvider } from "@/components/chat/chat-provider";
 import { FlashBar, FlashProvider } from "@/components/flash";
 import { Footer } from "@/components/footer";
 import { Header } from "@/components/header";
+import { IntroGate } from "@/components/intro-gate";
 import "./globals.css";
 
 const fraunces = Fraunces({ variable: "--font-fraunces", subsets: ["latin"], weight: ["500", "600"] });
@@ -35,6 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 {children}
               </main>
               <Footer />
+              <IntroGate />
             </ChatProvider>
           </FlashProvider>
         </Suspense>
